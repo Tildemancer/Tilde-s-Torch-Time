@@ -36,6 +36,7 @@ namespace TorchTime
             LoadConfig();
             // Integrated Mod Manager pushes this after saving the file from its menu
             api.Event.RegisterEventBusListener((string _, ref EnumHandling _, IAttribute _) => LoadConfig(), filterByEventName: "imm." + Mod.Info.ModID);
+            HookConfigLib();
             // ClientMain's own handlers for a finished left click and a right click place
             tryDestroy = api.World.GetType().GetMethod("OnPlayerTryDestroyBlock");
             tryPlace = api.World.GetType().GetMethod("OnPlayerTryPlace");
@@ -62,6 +63,31 @@ namespace TorchTime
             }
             // Writes defaults on first run and adds options new to this version
             capi.StoreModConfig(Config, ConfigFile);
+        }
+
+        // ConfigLib builds its menu from assets/tildestorchtime/config/configlib-patches.json and saves to our file.
+        // Its SettingChanged event is bound by name, so the mod builds and runs without ConfigLib.
+        void HookConfigLib()
+        {
+            ModSystem configLib = capi.ModLoader.IsModEnabled("configlib") ? capi.ModLoader.GetModSystem("ConfigLib.ConfigLibModSystem") : null;
+            EventInfo changed = configLib?.GetType().GetEvent("SettingChanged");
+            if (changed == null) return;
+            try
+            {
+                MethodInfo handler = GetType().GetMethod(nameof(OnConfigLibSetting), BindingFlags.Instance | BindingFlags.NonPublic);
+                changed.AddEventHandler(configLib, Delegate.CreateDelegate(changed.EventHandlerType, this, handler));
+            }
+            catch (Exception e) { capi.Logger.Warning("[{0}] ConfigLib found but not hooked: {1}", Mod.Info.ModID, e.Message); }
+        }
+
+        // Applies a value as soon as it changes in ConfigLib's menu; the setting's name is our field name
+        void OnConfigLibSetting(string domain, object config, object setting)
+        {
+            if (domain != Mod.Info.ModID) return;
+            FieldInfo field = typeof(TorchTimeConfig).GetField(setting.GetType().GetProperty("YamlCode")?.GetValue(setting) as string ?? "");
+            if (field == null || setting.GetType().GetProperty("Value")?.GetValue(setting) is not JsonObject value) return;
+            try { field.SetValue(Config, value.Token.ToObject(field.FieldType)); }
+            catch (Exception e) { capi.Logger.Warning("[{0}] ConfigLib value for {1} ignored: {2}", Mod.Info.ModID, field.Name, e.Message); }
         }
 
         void RefreshOne()

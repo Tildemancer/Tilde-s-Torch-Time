@@ -1,0 +1,10 @@
+{
+  "file": "tildestorchtime.json",
+  "settings": [
+    { "code": "ShowBurnTime", "type": "boolean", "name": "ShowBurnTime", "ingui": "Show burn time", "comment": "Adds the hours a placed torch has left to the block info when you look at it.", "default": true, "clientSide": true },
+    { "code": "Automation", "type": "boolean", "name": "Automation", "ingui": "Automation", "comment": "Master switch for the options below. They only act while you hold lit torches and aren't sneaking.", "default": true, "clientSide": true },
+    { "code": "RefreshOldTorches", "type": "boolean", "name": "RefreshOldTorches", "ingui": "Refresh old torches", "comment": "Breaks and re-places lit torches in reach once they're down to the hours below.", "default": true, "clientSide": true },
+    { "code": "RefreshAtHours", "type": "integer", "name": "RefreshAtHours", "ingui": "Refresh at hours left", "default": 24, "range": { "min": 1, "max": 47, "step": 1 }, "clientSide": true },
+    { "code": "ReplaceBurntOut", "type": "boolean", "name": "ReplaceBurntOut", "ingui": "Replace burnt-out torches", "comment": "Swaps burnt-out torches in reach for a lit one from your hand. Burnt-out torches drop nothing, so this uses up a torch each.", "default": true, "clientSide": true }
+  ]
+}
