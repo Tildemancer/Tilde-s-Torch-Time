@@ -17,6 +17,7 @@ namespace TorchTime
         public bool RefreshOldTorches = true;
         public int RefreshAtHours = 24;
         public bool ReplaceBurntOut = true;
+        public bool ReplaceExtinct = true;
     }
 
     public class TorchTimeSystem : ModSystem
@@ -137,11 +138,12 @@ namespace TorchTime
             finally { player.Entity.BlockSelection = crosshair; }
         }
 
-        // Burnt-out torches drop nothing, so replacing one costs a torch from hand
+        // Burnt-out torches drop nothing, so replacing one costs a torch from hand; extinct ones drop an extinct torch
         bool IsDue(Block torch, BlockPos pos) => torch.Variant["state"] switch
         {
             "lit" => Config.RefreshOldTorches && capi.World.BlockAccessor.GetBlockEntity(pos) is BlockEntityTransient be && HoursLeft(capi.World, be) <= Config.RefreshAtHours,
             "burnedout" => Config.ReplaceBurntOut,
+            "extinct" => Config.ReplaceExtinct,
             _ => false
         };
 
