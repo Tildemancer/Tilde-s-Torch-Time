@@ -27,6 +27,7 @@ namespace TorchTime
         ICoreClientAPI capi;
         MethodInfo tryDestroy, tryPlace;
         readonly Dictionary<BlockPos, long> sentAt = new Dictionary<BlockPos, long>();
+        bool failed;
 
         public override bool ShouldLoad(EnumAppSide forSide) => forSide == EnumAppSide.Client;
 
@@ -53,6 +54,7 @@ namespace TorchTime
 
         void LoadConfig()
         {
+            failed = false;
             try { Config = capi.LoadModConfig<TorchTimeConfig>(ConfigFile) ?? new TorchTimeConfig(); }
             catch (Exception e)
             {
@@ -92,7 +94,7 @@ namespace TorchTime
 
         void RefreshOne()
         {
-            if (!Config.Automation) return;
+            if (!Config.Automation || failed) return;
             IClientPlayer player = capi.World.Player;
             // Sneaking makes the torch's TryPlaceBlock refuse, which would leave it broken
             if (player?.Entity == null || player.WorldData.CurrentGameMode == EnumGameMode.Spectator || player.Entity.Controls.ShiftKey) return;
@@ -116,9 +118,23 @@ namespace TorchTime
             sentAt[target] = now;
             Block torch = ba.GetBlock(target);
             var sel = new BlockSelection { Position = target, Face = BlockFacing.FromCode(torch.Variant["orientation"]), HitPosition = new Vec3d(0.5, 0.5, 0.5), Block = torch };
-            tryDestroy.Invoke(capi.World, new object[] { sel });
-            sel.Block = null;
-            tryPlace.Invoke(capi.World, new object[] { sel, null });
+            // ClientMain's claim check and neighbour update read the crosshair selection, not the one passed in,
+            // and it's null when looking at nothing. Point it at the torch for these two calls, then put it back.
+            BlockSelection crosshair = player.Entity.BlockSelection;
+            try
+            {
+                player.Entity.BlockSelection = sel;
+                tryDestroy.Invoke(capi.World, new object[] { sel });
+                sel.Block = null;
+                tryPlace.Invoke(capi.World, new object[] { sel, null });
+            }
+            catch (Exception e)
+            {
+                // Stops until the config is reloaded or the game restarts, so one fault can't repeat 4 times a second
+                failed = true;
+                capi.Logger.Error("[{0}] Torch refresh failed at {1}, automation paused: {2}", Mod.Info.ModID, target, e);
+            }
+            finally { player.Entity.BlockSelection = crosshair; }
         }
 
         // Burnt-out torches drop nothing, so replacing one costs a torch from hand
