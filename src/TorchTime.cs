@@ -24,6 +24,7 @@ namespace TorchTime
     {
         const string ConfigFile = "tildestorchtime.json";
         const int RetryMs = 3000;
+        const float MaxScanRange = 6f;
         public static TorchTimeConfig Config = new TorchTimeConfig();
         ICoreClientAPI capi;
         MethodInfo tryDestroy, tryPlace;
@@ -102,7 +103,8 @@ namespace TorchTime
             if (player.InventoryManager.ActiveHotbarSlot?.Itemstack?.Block is not BlockTorch held || held.Variant["state"] != "lit") return;
             long now = capi.World.ElapsedMilliseconds;
             Vec3d eye = player.Entity.Pos.XYZ.Add(player.Entity.LocalEyePos);
-            float range = player.WorldData.PickingRange;
+            // Survival reach is 4.5. Creative reach is far larger, and scanning a cube that size 4 times a second lags
+            float range = Math.Min(player.WorldData.PickingRange, MaxScanRange);
             BlockPos at = player.Entity.Pos.AsBlockPos;
             IBlockAccessor ba = capi.World.BlockAccessor;
             BlockPos target = null;
