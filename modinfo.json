@@ -1,0 +1,12 @@
+{
+  "type": "code",
+  "modid": "torchtime",
+  "name": "Tilde's Torch Time",
+  "version": "1.1.2",
+  "authors": ["Tildemancer"],
+  "description": "Shows how long a placed torch has left to burn when you look at it. While you hold lit torches, breaks and re-places same-type torches in reach that are down to 24 hours, without turning the camera.",
+  "side": "Client",
+  "requiredOnClient": false,
+  "requiredOnServer": false,
+  "dependencies": { "game": "1.22.0" }
+}
