@@ -10,9 +10,20 @@ using Vintagestory.GameContent;
 
 namespace TorchTime
 {
+    public class TorchTimeConfig
+    {
+        public bool ShowBurnTime = true;
+        public bool Automation = true;
+        public bool RefreshOldTorches = true;
+        public int RefreshAtHours = 24;
+        public bool ReplaceBurntOut = true;
+    }
+
     public class TorchTimeSystem : ModSystem
     {
-        const int RefreshAtHours = 24, RetryMs = 3000;
+        const string ConfigFile = "tildestorchtime.json";
+        const int RetryMs = 3000;
+        public static TorchTimeConfig Config = new TorchTimeConfig();
         ICoreClientAPI capi;
         MethodInfo tryDestroy, tryPlace;
         readonly Dictionary<BlockPos, long> sentAt = new Dictionary<BlockPos, long>();
@@ -22,6 +33,9 @@ namespace TorchTime
         public override void StartClientSide(ICoreClientAPI api)
         {
             capi = api;
+            LoadConfig();
+            // Integrated Mod Manager pushes this after saving the file from its menu
+            api.Event.RegisterEventBusListener((string _, ref EnumHandling _, IAttribute _) => LoadConfig(), filterByEventName: "imm." + Mod.Info.ModID);
             // ClientMain's own handlers for a finished left click and a right click place
             tryDestroy = api.World.GetType().GetMethod("OnPlayerTryDestroyBlock");
             tryPlace = api.World.GetType().GetMethod("OnPlayerTryPlace");
@@ -36,8 +50,23 @@ namespace TorchTime
             api.Event.RegisterGameTickListener(_ => RefreshOne(), 250);
         }
 
+        void LoadConfig()
+        {
+            try { Config = capi.LoadModConfig<TorchTimeConfig>(ConfigFile) ?? new TorchTimeConfig(); }
+            catch (Exception e)
+            {
+                // Left as is so a typo can be fixed by hand
+                capi.Logger.Error("[{0}] {1} unreadable, using defaults: {2}", Mod.Info.ModID, ConfigFile, e.Message);
+                Config = new TorchTimeConfig();
+                return;
+            }
+            // Writes defaults on first run and adds options new to this version
+            capi.StoreModConfig(Config, ConfigFile);
+        }
+
         void RefreshOne()
         {
+            if (!Config.Automation) return;
             IClientPlayer player = capi.World.Player;
             // Sneaking makes the torch's TryPlaceBlock refuse, which would leave it broken
             if (player?.Entity == null || player.WorldData.CurrentGameMode == EnumGameMode.Spectator || player.Entity.Controls.ShiftKey) return;
@@ -50,11 +79,9 @@ namespace TorchTime
             BlockPos target = null;
             ba.WalkBlocks(at.AddCopy(-(int)Math.Ceiling(range)), at.AddCopy((int)Math.Ceiling(range)), (block, x, y, z) =>
             {
-                if (target != null || block is not BlockTorch || block.Variant["state"] != "lit" || block.Variant["type"] != held.Variant["type"]) return;
+                if (target != null || block is not BlockTorch || block.Variant["type"] != held.Variant["type"]) return;
                 var pos = new BlockPos(x, y, z, at.dimension);
-                if (sentAt.TryGetValue(pos, out long ms) && now - ms < RetryMs) return;
-                if (ba.GetBlockEntity(pos) is not BlockEntityTransient be) return;
-                if (HoursLeft(capi.World, be) > RefreshAtHours) return;
+                if (sentAt.TryGetValue(pos, out long ms) && now - ms < RetryMs || !IsDue(block, pos)) return;
                 // Same reach test as the server's IsInInteractionRangeOf, without its 0.25 slack
                 foreach (Cuboidf box in block.GetSelectionBoxes(ba, pos))
                     if (box.ToDouble().Translate(x, y, z).ShortestDistanceFrom(eye) <= range) { target = pos; return; }
@@ -67,6 +94,14 @@ namespace TorchTime
             sel.Block = null;
             tryPlace.Invoke(capi.World, new object[] { sel, null });
         }
+
+        // Burnt-out torches drop nothing, so replacing one costs a torch from hand
+        bool IsDue(Block torch, BlockPos pos) => torch.Variant["state"] switch
+        {
+            "lit" => Config.RefreshOldTorches && capi.World.BlockAccessor.GetBlockEntity(pos) is BlockEntityTransient be && HoursLeft(capi.World, be) <= Config.RefreshAtHours,
+            "burnedout" => Config.ReplaceBurntOut,
+            _ => false
+        };
 
         public static double HoursLeft(IWorldAccessor world, BlockEntityTransient be)
         {
@@ -84,7 +119,7 @@ namespace TorchTime
         // The server never resyncs these, so count down from the client copy (chunk load or placement)
         public override string GetPlacedBlockInfo(IWorldAccessor world, BlockPos pos, IPlayer forPlayer)
         {
-            if (world.BlockAccessor.GetBlockEntity(pos) is not BlockEntityTransient be) return "";
+            if (!TorchTimeSystem.Config.ShowBurnTime || world.BlockAccessor.GetBlockEntity(pos) is not BlockEntityTransient be) return "";
             int hours = (int)Math.Ceiling(TorchTimeSystem.HoursLeft(world, be));
             return hours > 0 ? $"Burns out in {hours} hour{(hours == 1 ? "" : "s")}\n" : "Burning out\n";
         }

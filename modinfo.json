@@ -1,10 +1,10 @@
 {
   "type": "code",
-  "modid": "torchtime",
+  "modid": "tildestorchtime",
   "name": "Tilde's Torch Time",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "authors": ["Tildemancer"],
-  "description": "Shows how long a placed torch has left to burn when you look at it. While you hold lit torches, breaks and re-places same-type torches in reach that are down to 24 hours, without turning the camera.",
+  "description": "Shows how long a placed torch has left to burn when you look at it. While you hold lit torches, breaks and re-places torches in reach that are down to 24 hours and replaces burnt-out ones, without turning the camera. Each part can be switched off in ModConfig/tildestorchtime.json or in Integrated Mod Manager's menu.",
   "side": "Client",
   "requiredOnClient": false,
   "requiredOnServer": false,

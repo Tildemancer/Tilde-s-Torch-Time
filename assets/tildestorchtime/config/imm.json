@@ -1,0 +1,17 @@
+{
+  "Configuration": [
+    {
+      "ConfigFile": "tildestorchtime.json",
+      "ConfigLabel": "Tilde's Torch Time",
+      "ConfigSource": "ModConfig",
+      "ConfigSide": "Client",
+      "Settings": [
+        { "Type": "Boolean", "Label": "Show burn time", "Description": "Adds the hours a placed torch has left to the block info when you look at it.", "Map": "ShowBurnTime" },
+        { "Type": "Boolean", "Label": "Automation", "Description": "Master switch for the two options below. They only act while you hold lit torches and aren't sneaking.", "Map": "Automation" },
+        { "Type": "Boolean", "Label": "Refresh old torches", "Description": "Breaks and re-places lit torches in reach once they're down to the hours below.", "Map": "RefreshOldTorches" },
+        { "Type": "Slider", "Label": "Refresh at hours left", "Map": "RefreshAtHours", "Min": 1, "Max": 47, "Step": 1 },
+        { "Type": "Boolean", "Label": "Replace burnt-out torches", "Description": "Swaps burnt-out torches in reach for a lit one from your hand. Burnt-out torches drop nothing, so this uses up a torch each.", "Map": "ReplaceBurntOut" }
+      ]
+    }
+  ]
+}
